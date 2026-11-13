@@ -34,8 +34,14 @@ Other: `/ctf status|stop|settings|settings auto-submit on|off|history|purge <eve
 - Tests: `test/{boundary,docker,runtime,commands}.test.ts`, fakes in `test/fakes.ts` (FakeDockerCli, fakeUi, fakeSdk with `waitForPrompts`).
 
 ## Verified already
-- 39 bun tests, tsc clean, `omp plugin doctor` healthy, real TUI: `/ctf status` and head/worker pickers render (worker picker excludes head).
+- 41 bun tests, tsc clean, `omp plugin doctor` healthy, real TUI: `/ctf status` and head/worker pickers render (worker picker excludes head).
 - Real 18.20.0 SDK: restricted sessions admit exactly the allowlists on the requested models.
+- Kali VM run: `/ctf` Docker health messages (missing CLI, docker-group permission) shown correctly; network warning, model separation in status and clean "stopped" after a failed start observed.
+
+## Fixes from Kali VM testing (on `main`)
+- `setup.sh`: Debian/Ubuntu derivatives without their own Docker suite (Kali `kali-rolling`) use the newest published suite (`trixie`/`bookworm`, `noble`/`jammy`), probed against download.docker.com; a broken `docker.list` from an earlier run is removed and re-created.
+- Image build failures are summarized (final ERROR lines + DNS/network hint) instead of dumping the BuildKit log; `scripts/build-images.ts` exits 3 on registry name-resolution failure.
+- VMware NAT DNS (`192.168.67.2`) broke dockerd's pure-Go resolver while host glibc resolution worked: `setup.sh` checks registry reachability, and on exit 3 with working `getent hosts` writes `/etc/systemd/system/docker.service.d/omp-ctf-dns.conf` (`GODEBUG=netdns=cgo`), restarts Docker and retries the build once. Not yet confirmed on the VM.
 
 ## UNVERIFIED — test these on the VM
 1. Image builds: `docker build docker/browser` and `docker/challenge` (risk: package names, Playwright image user/paths, `npm install` inside image, websockify `--token-plugin TokenFile` syntax, `/usr/share/novnc` path, `vnc.html` path param `websockify?token=…`).
