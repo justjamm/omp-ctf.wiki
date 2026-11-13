@@ -1,17 +1,16 @@
 # omp-ctf — handoff for VM test agent
 
 ## Goal
-Validate and fix the Oh My Pi plugin `omp-ctf` (repo `https://github.com/justjamm/omp-ctf`, branch `main`, commit `f1e4252`) on a machine with a **running Docker daemon**. Everything except real Docker/browser behavior is verified; the Docker path has never run. Plan of record: wiki page `CTF-Plugin-Plan` (note: wiki still describes the old `/ctf start <url>` flow; the code implements the newer flow below).
+Validate and fix the Oh My Pi plugin `omp-ctf` (repo `https://github.com/justjamm/omp-ctf`, branch `main`, latest commit) on a macOS or Linux VM. Everything except real Docker/browser behavior is verified; the Docker path and `scripts/setup.sh` have never run. Plan of record: wiki page `CTF-Plugin-Plan` (note: wiki still describes the old `/ctf start <url>` flow and the old "never install Docker" rule; the code implements the newer behavior below).
 
 ## Setup
 ```sh
 git clone https://github.com/justjamm/omp-ctf && cd omp-ctf
-bun install
+./scripts/setup.sh                 # run in a normal shell, not inside the OMP TUI; may prompt for sudo
 npm test && npm run typecheck      # expected: 39 pass, tsc clean
-omp plugin link .                  # requires OMP >=18.20.0
-docker info                        # must succeed
 ```
-Never install Docker or packages on the user's behalf; the plugin itself must not either.
+`scripts/setup.sh` (operator-chosen design): installs missing base tools, Docker (macOS: Homebrew + Colima + docker CLI + buildx, `colima start --cpu 4 --memory 8 --disk 60`; Linux: Docker's official apt/dnf repo `docker-ce containerd.io docker-buildx-plugin`, `systemctl enable --now docker`, adds user to `docker` group), Bun (official installer), OMP >=18.20.0 (macOS `brew install can1357/tap/omp`; Linux `bun install -g @oh-my-pi/pi-coding-agent@latest`), then `bun install --frozen-lockfile`, builds both images via `scripts/build-images.ts` (same tags as `src/docker.ts`), and `omp plugin link .`. Uses `sg docker` for the build if the group was just granted; after that, log out/in or `newgrp docker` before starting `omp`. Fixing setup.sh failures on the VM is in scope.
+`/ctf` itself never installs anything: health check failures point to `scripts/setup.sh` (missing CLI) or say how to start the daemon / fix docker-group permission.
 
 ## Intended UX (implemented)
 1. `/ctf [event]` (alias `/ctf start [event]`; no URL arg).
@@ -50,4 +49,4 @@ Other: `/ctf status|stop|settings|settings auto-submit on|off|history|purge <eve
 Use a controlled local CTF fixture site (e.g. CTFd in Docker reachable from containers), never a third-party target without authorization.
 
 ## Constraints to keep when fixing
-No host Eval/browser/bash substitutes; don't weaken tool restrictions; argv-only Docker; no host mounts/socket in challenge containers; no auto-install; head never retries worker refusals; head model never persisted; auto-submit default off.
+No host Eval/browser/bash substitutes; don't weaken tool restrictions; argv-only Docker; no host mounts/socket in challenge containers; installs happen only in `scripts/setup.sh` (explicit operator run), never from `/ctf`; head never retries worker refusals; head model never persisted; auto-submit default off.
